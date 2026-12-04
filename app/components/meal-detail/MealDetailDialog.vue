@@ -109,7 +109,7 @@
                 >
                   <MealAdminTools
                     :meal="displayMeal"
-                    :admin-token="adminToken"
+                    :can-delete-images="canDeleteImages"
                     @images-updated="updateMealImages"
                   />
                 </var-collapse-item>
@@ -155,7 +155,7 @@ const props = defineProps<{
   weekday: string
   isMobile: boolean
   isAdmin: boolean
-  adminToken: string
+  canDeleteImages: boolean
 }>()
 
 const emit = defineEmits<{
@@ -184,7 +184,7 @@ watch(() => props.canteen, (newCanteen) => {
 const displayMeal = computed(() => localMeal.value)
 const displayCanteen = computed(() => localCanteen.value)
 const isAdmin = computed(() => props.isAdmin)
-const adminToken = computed(() => props.adminToken)
+const canDeleteImages = computed(() => props.canDeleteImages)
 
 const showStudentPrice = computed(() => filterStore.showStudentPrices && !!displayMeal.value?.studentPrice)
 

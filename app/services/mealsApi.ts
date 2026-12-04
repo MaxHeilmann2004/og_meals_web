@@ -6,9 +6,7 @@ export const mealsApi = {
     return apiRequest<MealsApiResponse>(`/meals?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`)
   },
 
-  getDetailsUrl(mealId: number, adminToken?: string) {
-    const url = new URL(apiUrl(`/meals/${mealId}`), 'http://localhost')
-    if (adminToken) url.searchParams.set('adminToken', adminToken)
-    return `${url.pathname}${url.search}`
+  getDetailsUrl(mealId: number) {
+    return apiUrl(`/meals/${mealId}`)
   },
 }

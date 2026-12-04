@@ -59,7 +59,7 @@ describe('MealAdminTools', () => {
     })
     vi.stubGlobal('confirm', vi.fn(() => true))
     const wrapper = mount(MealAdminTools, {
-      props: { meal, adminToken: 'admin-token' },
+      props: { meal, canDeleteImages: true },
       global: {
         stubs: {
           'var-button': VarButtonStub,
@@ -71,8 +71,17 @@ describe('MealAdminTools', () => {
     await wrapper.find('.admin-image-row button').trigger('click')
     await flushPromises()
 
-    expect(deleteImageMock).toHaveBeenCalledWith('meal-101-a', 'admin-token')
+    expect(deleteImageMock).toHaveBeenCalledWith('meal-101-a')
     expect(wrapper.emitted('images-updated')).toEqual([[[]]])
     expect(wrapper.find('.admin-image-success').text()).toContain('Image deleted (1 linked meal references removed).')
+  })
+
+  it('offers no deletion without the permission', () => {
+    const wrapper = mount(MealAdminTools, {
+      props: { meal, canDeleteImages: false },
+      global: { stubs: { 'var-button': VarButtonStub, LoadingSpinner: true } },
+    })
+
+    expect(wrapper.find('.admin-image-row').exists()).toBe(false)
   })
 })

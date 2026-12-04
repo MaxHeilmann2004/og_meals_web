@@ -66,7 +66,7 @@ describe('MealDetailDialog', () => {
         weekday: 'Montag',
         isMobile: false,
         isAdmin: false,
-        adminToken: '',
+        canDeleteImages: false,
       },
       global: {
         stubs: {

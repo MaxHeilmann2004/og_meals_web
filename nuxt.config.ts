@@ -9,6 +9,18 @@ export default defineNuxtConfig({
   devtools: { enabled: process.env.NUXT_TEST_MODE !== 'true' },
 
   runtimeConfig: {
+    // Sign-in for the admin tools through the auth server. Off until a client ID, client secret and a session
+    // secret of at least 32 characters are set (NUXT_AUTH_CLIENT_ID and so on).
+    auth: {
+      issuer: 'https://auth.mh-home.net/api/auth',
+      clientId: '',
+      clientSecret: '',
+      sessionSecret: '',
+      // The backend's identifier at the auth server. Tokens are issued for it.
+      resource: 'https://3b-meals.mh-home.net',
+      // Where visitors open this app.
+      appUrl: 'https://meals.mh-home.net',
+    },
     public: {
       // Set NUXT_PUBLIC_WEB_UI_DISABLED=true to replace the UI with a notice (NUXT_PUBLIC_WEB_UI_DISABLED_MESSAGE).
       webUiDisabled: false,
