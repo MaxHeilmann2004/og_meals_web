@@ -3,8 +3,7 @@
     <p class="admin-tools-note">
       This section is reserved for admin-only actions.
     </p>
-    <p v-if="adminToken" class="admin-tools-token-state">Admin token is active.</p>
-    <div v-if="adminToken" class="admin-image-actions">
+    <div v-if="canDeleteImages" class="admin-image-actions">
       <p class="admin-image-actions-title">Delete cached images:</p>
       <div
         v-for="(image, index) in meal.images"
@@ -51,10 +50,11 @@ import { ref } from 'vue'
 import type { Meal, MealImageDto } from '~/types'
 import { adminApi } from '~/services/adminApi'
 import { mealsApi } from '~/services/mealsApi'
+import { getApiErrorMessage } from '~/utils/apiError'
 
 const props = defineProps<{
   meal: Meal
-  adminToken: string
+  canDeleteImages: boolean
 }>()
 
 const emit = defineEmits<{
@@ -78,7 +78,7 @@ const openRawJsonInNewTab = () => {
 const openDetailedApiJsonInNewTab = () => {
   if (typeof window === 'undefined') return
 
-  window.open(mealsApi.getDetailsUrl(props.meal.id, props.adminToken), '_blank', 'noopener,noreferrer')
+  window.open(mealsApi.getDetailsUrl(props.meal.id), '_blank', 'noopener,noreferrer')
 }
 
 const resolveMealImageUrl = (url: string) =>
@@ -106,7 +106,7 @@ const extractImageHashFromUrl = (imageUrl: string) => {
 }
 
 const deleteMealImage = async (imageIndex: number, imageUrl: string) => {
-  if (!props.adminToken || deletingImageIndex.value !== null) return
+  if (!props.canDeleteImages || deletingImageIndex.value !== null) return
 
   imageDeleteError.value = null
   imageDeleteSuccess.value = null
@@ -121,7 +121,7 @@ const deleteMealImage = async (imageIndex: number, imageUrl: string) => {
 
   deletingImageIndex.value = imageIndex
   try {
-    const response = await adminApi.deleteImage(imageHash, props.adminToken)
+    const response = await adminApi.deleteImage(imageHash)
 
     emit('images-updated', props.meal.images.filter((_, index) => index !== imageIndex))
     const linkedCount = response?.data?.linkedMealsDeleted
@@ -129,7 +129,7 @@ const deleteMealImage = async (imageIndex: number, imageUrl: string) => {
       ? `Image deleted (${linkedCount} linked meal references removed).`
       : 'Image deleted successfully.'
   } catch (error) {
-    imageDeleteError.value = error instanceof Error ? error.message : 'Image deletion failed.'
+    imageDeleteError.value = getApiErrorMessage(error) || 'Image deletion failed.'
   } finally {
     deletingImageIndex.value = null
   }
@@ -143,8 +143,7 @@ const deleteMealImage = async (imageIndex: number, imageUrl: string) => {
   gap: 12px;
 }
 
-.admin-tools-note,
-.admin-tools-token-state {
+.admin-tools-note {
   margin: 0;
   font-size: 0.9rem;
   color: var(--color-on-surface-variant);

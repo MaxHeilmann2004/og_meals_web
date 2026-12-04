@@ -3,7 +3,7 @@
     <div class="filter-divider"></div>
 
     <h3 class="filter-section-title">Admin Tools</h3>
-    <p class="filter-section-hint">Nur sichtbar mit adminToken</p>
+    <p class="filter-section-hint">{{ adminName ? `Angemeldet als ${adminName}` : 'Angemeldet' }}</p>
 
     <div
       class="filter-switch-row admin-theme-row"
@@ -21,7 +21,7 @@
       </div>
     </div>
 
-    <div class="admin-sync-row">
+    <div v-if="canSync" class="admin-sync-row">
       <var-button type="warning" size="small" :disabled="isManualSyncing" @click="triggerManualSync">
         <LoadingSpinner
           v-if="isManualSyncing"
@@ -34,6 +34,8 @@
       <span v-if="manualSyncError" class="admin-sync-message admin-sync-error">{{ manualSyncError }}</span>
       <span v-else-if="manualSyncSuccess" class="admin-sync-message admin-sync-success">{{ manualSyncSuccess }}</span>
     </div>
+
+    <var-button class="admin-sign-out" size="small" text outline @click="signOut">Abmelden</var-button>
   </template>
 </template>
 
@@ -44,7 +46,7 @@ import { useAdminAccess } from '~/composables/useAdminAccess'
 import { adminApi } from '~/services/adminApi'
 import { getApiErrorMessage } from '~/utils/apiError'
 
-const { adminToken, isAdmin } = useAdminAccess()
+const { isAdmin, adminName, canSync, refresh, signOut } = useAdminAccess()
 const isDark = useDark({
   selector: 'html',
   attribute: 'var-theme',
@@ -60,18 +62,20 @@ const toggleAdminTheme = () => {
 }
 
 const triggerManualSync = async () => {
-  if (!adminToken.value || isManualSyncing.value) return
+  if (!canSync.value || isManualSyncing.value) return
   manualSyncError.value = null
   manualSyncSuccess.value = null
   isManualSyncing.value = true
 
   try {
-    await adminApi.syncMeals(adminToken.value)
+    await adminApi.syncMeals()
     manualSyncSuccess.value = 'Manual sync triggered. Reloading meals...'
     await refreshNuxtData('meals-week')
     manualSyncSuccess.value = 'Manual sync triggered successfully.'
   } catch (error: unknown) {
     manualSyncError.value = getApiErrorMessage(error) || 'Manual sync failed.'
+    // The sign-in may have ended or lost the permission in the meantime.
+    await refresh()
   } finally {
     isManualSyncing.value = false
   }
@@ -157,6 +161,7 @@ const triggerManualSync = async () => {
   gap: 8px;
 }
 
+.admin-sign-out { margin-top: 12px; align-self: flex-start; }
 .admin-sync-message { font-size: 0.8rem; font-weight: 500; }
 .admin-sync-error { color: var(--color-error); }
 .admin-sync-success { color: var(--color-primary); }

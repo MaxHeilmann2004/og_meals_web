@@ -49,7 +49,7 @@
         :weekday="selectedWeekday"
         :is-mobile="isMobile"
         :is-admin="isAdmin"
-        :admin-token="adminToken"
+        :can-delete-images="canDeleteImages"
         @update:show="isMealDialogOpen = $event"
       />
       <CanteenCapacityDialog
@@ -139,7 +139,7 @@ interface VerificationSession {
 const maxWeekOffset = 1
 const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag']
 const selectedWeekday = computed(() => dayNames[selectedDayIndex.value]!)
-const { adminToken, isAdmin } = useAdminAccess()
+const { isAdmin, canDeleteImages } = useAdminAccess()
 const verificationCode = ref('')
 const verificationError = ref('')
 const isSubmitting = ref(false)

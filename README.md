@@ -45,6 +45,20 @@ Preview it locally:
 pnpm preview
 ```
 
+## Admin tools
+
+Deleting cached images and triggering a manual sync need a sign-in at the auth server (`auth.mh-home.net`). Nothing on the site links to it: open `/auth/login` once. Afterwards the tools show up in the filter panel and in a meal's details until you press "Abmelden" there. Signing out affects this app on this device only.
+
+What someone may do comes from their role for OG Meals at the auth server: `og-meals:delete-images` and `og-meals:sync`. A change takes effect within ten minutes. The backend checks the token and the permission itself.
+
+Setup:
+
+1. Register the app at the auth server and press "Sync apps" there to get the client ID and client secret.
+2. Set `NUXT_AUTH_CLIENT_ID`, `NUXT_AUTH_CLIENT_SECRET` and `NUXT_AUTH_SESSION_SECRET` (at least 32 random characters). Without all three the admin tools are off and `/auth/login` answers 404.
+3. Set `AUTH_ISSUER` and `AUTH_AUDIENCE` on the backend.
+
+Tokens never reach page scripts: they are kept in an encrypted, HttpOnly cookie, and the app's server adds them to the backend request.
+
 ## Meal plan image
 
 `GET /api/meal-plan-image` returns a PNG of the reduced meal plan (Elbe and bonprix; Grill, The Original, F&T Vegan, Pasta, Pizza, Heimatküche, Vital, Live-Counter). The selection lives in `app/config/mealPlanImage.ts`.
