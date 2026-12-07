@@ -1,8 +1,7 @@
-import { createError, deleteCookie, getRequestURL, setCookie } from 'h3'
+import { createError } from 'h3'
 import type { H3Event } from 'h3'
 
 export const verificationCookieName = 'og-meals-verification'
-const verificationCookieMaxAge = 60 * 60 * 24 * 400
 
 export interface BackendVerificationStatus {
   configured: boolean
@@ -60,23 +59,4 @@ export const getBackendVerificationStatus = async (event: H3Event, token?: strin
     configured: status.configured,
     authenticated: status.authenticated,
   }
-}
-
-export const setVerificationCookie = (event: H3Event, token: string) => {
-  setCookie(event, verificationCookieName, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production' || getRequestURL(event).protocol === 'https:',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: verificationCookieMaxAge,
-  })
-}
-
-export const clearVerificationCookie = (event: H3Event) => {
-  deleteCookie(event, verificationCookieName, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production' || getRequestURL(event).protocol === 'https:',
-    sameSite: 'lax',
-    path: '/',
-  })
 }

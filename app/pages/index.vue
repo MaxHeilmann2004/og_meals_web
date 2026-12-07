@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isVerified" class="page-container">
+  <div class="page-container">
     <DaySelector
       :day-names="dayNames"
       :selected-day-index="selectedDayIndex"
@@ -68,53 +68,6 @@
       />
     </ClientOnly>
   </div>
-
-  <section v-else class="verification-page">
-    <form v-if="verificationSession?.configured" class="verification-card" @submit.prevent="submitVerification()">
-      <img src="/logo.svg" alt="OG Meals-Logo" class="verification-logo" />
-      <h1>Zugriff erforderlich</h1>
-      <p>Scanne den Kochwerk-QR-Code oder gib den Verifizierungscode manuell ein. Den QR-Code findest du im OTTO SharePoint, wenn du nach „Kochwerk App“ suchst.</p>
-      <var-button
-        type="primary"
-        native-type="button"
-        block
-        :disabled="isSubmitting"
-        @click="isScannerOpen = true"
-      >
-        QR-Code scannen
-      </var-button>
-      <VerificationQrScanner
-        v-if="isScannerOpen"
-        @decoded="handleQrCode"
-        @close="isScannerOpen = false"
-      />
-      <label for="verification-code">Verifizierungscode</label>
-      <input
-        id="verification-code"
-        v-model="verificationCode"
-        type="password"
-        name="verification"
-        autocomplete="current-password"
-        required
-        :disabled="isSubmitting"
-      />
-      <p v-if="verificationError" class="verification-error" role="alert">
-        {{ verificationError }}
-      </p>
-      <var-button type="primary" native-type="submit" block :loading="isSubmitting">
-        Weiter
-      </var-button>
-    </form>
-    <p v-else-if="verificationSession?.configured === false" class="verification-unavailable" role="alert">
-      Der Zugriff auf den Speiseplan ist auf diesem Server nicht eingerichtet.
-    </p>
-    <p v-else-if="verificationSessionError" class="verification-unavailable" role="alert">
-      Der Zugriffsstatus konnte nicht geprüft werden. Lade die Seite neu und versuche es erneut.
-    </p>
-    <p v-else class="verification-unavailable" role="status">
-      Zugriff wird geprüft …
-    </p>
-  </section>
 </template>
 
 <script setup lang="ts">
@@ -127,65 +80,13 @@ import { useAdminAccess } from '~/composables/useAdminAccess'
 import { useCapacity } from '~/composables/useCapacity'
 import DaySelector from '~/components/meal-plan/DaySelector.vue'
 import MealPlanContent from '~/components/meal-plan/MealPlanContent.vue'
-import VerificationQrScanner from '~/components/shared/VerificationQrScanner.vue'
 import { useMealPlan } from '~/composables/useMealPlan'
 import { capacityApi } from '~/services/capacityApi'
-
-interface VerificationSession {
-  configured: boolean
-  authenticated: boolean
-}
 
 const maxWeekOffset = 1
 const dayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag']
 const selectedWeekday = computed(() => dayNames[selectedDayIndex.value]!)
 const { isAdmin, canDeleteImages } = useAdminAccess()
-const verificationCode = ref('')
-const verificationError = ref('')
-const isSubmitting = ref(false)
-const isScannerOpen = ref(false)
-const {
-  data: verificationSession,
-  error: verificationSessionError,
-  refresh: refreshVerificationSession,
-} = await useFetch<VerificationSession>('/api/verification')
-const isVerified = computed(() => verificationSession.value?.authenticated === true)
-
-const verifyCode = async (token = verificationCode.value) => {
-  if (!token || isSubmitting.value) return
-
-  isSubmitting.value = true
-  verificationError.value = ''
-  isScannerOpen.value = false
-
-  try {
-    verificationSession.value = await $fetch<VerificationSession>('/api/verification', {
-      method: 'POST',
-      body: { token },
-    })
-    verificationCode.value = ''
-  } catch (error) {
-    const response = typeof error === 'object' && error !== null && 'data' in error
-      ? error.data
-      : null
-    const statusMessage = typeof response === 'object' && response !== null && 'statusMessage' in response
-      ? response.statusMessage
-      : null
-    verificationError.value = typeof statusMessage === 'string'
-      ? statusMessage
-      : 'Die Prüfung ist fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut.'
-  } finally {
-    isSubmitting.value = false
-  }
-}
-
-const handleQrCode = (token: string) => {
-  verificationCode.value = token
-  return verifyCode(token)
-}
-
-const submitVerification = () => verifyCode()
-
 const {
   data,
   pending,
@@ -198,7 +99,7 @@ const {
   selectedDayDateStr,
   filteredCanteens,
   totalMealsForSelectedDay,
-} = await useMealPlan(isVerified)
+} = await useMealPlan()
 const isMobile = useMediaQuery('(max-width: 767px)')
 const isMealDialogOpen = ref(false)
 const selectedMeal = ref<Meal | null>(null)
@@ -213,7 +114,6 @@ const {
 } = await useAsyncData<CanteenCapacityApiResponse>(
   'canteen-capacity',
   () => capacityApi.getCurrent(),
-  { immediate: isVerified.value, watch: [isVerified] },
 )
 
 const {
@@ -311,86 +211,10 @@ watch(isMealDialogOpen, (isOpen) => {
 
 onMounted(() => {
   scrollSelectedChipIntoView(false)
-
-  // Cross-site navigations (e.g. from search results) may omit legacy SameSite=Strict cookies on the
-  // SSR request. Same-site client requests include them, so re-check and let the server upgrade the cookie.
-  if (verificationSession.value?.configured && !verificationSession.value.authenticated) {
-    void refreshVerificationSession()
-  }
 })
 </script>
 
 <style scoped>
-.verification-page {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.verification-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(100%, 360px);
-  padding: 28px;
-  border: 1px solid var(--color-outline-variant);
-  border-radius: 16px;
-  background: var(--color-surface);
-  color: var(--color-on-surface);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 8%);
-}
-
-.verification-logo {
-  width: auto;
-  height: 36px;
-  align-self: center;
-}
-
-.verification-card h1,
-.verification-card p {
-  margin: 0;
-}
-
-.verification-card h1 {
-  text-align: center;
-  font-size: 1.35rem;
-}
-
-.verification-card > p {
-  color: var(--color-on-surface-variant);
-  text-align: center;
-}
-
-.verification-card label {
-  margin-top: 8px;
-  font-weight: 600;
-}
-
-.verification-card input {
-  width: 100%;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid var(--color-outline);
-  border-radius: 8px;
-  background: var(--color-body);
-  color: var(--color-on-surface);
-  font: inherit;
-}
-
-.verification-card input:focus-visible {
-  outline: 3px solid var(--color-primary-container);
-  outline-offset: 2px;
-}
-
-.verification-error,
-.verification-unavailable {
-  color: var(--color-danger);
-  text-align: center;
-}
-
 .page-container {
   display: flex;
   flex-direction: column;
