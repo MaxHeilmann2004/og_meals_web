@@ -2,7 +2,6 @@ import { Resvg } from '@resvg/resvg-js'
 import { createError, type H3Event } from 'h3'
 import satori from 'satori'
 import { html as toVNode } from 'satori-html'
-import { verificationCookieName } from '../verification'
 import { loadMealPlanImageFonts } from './fonts'
 import { inlineImages, readPublicAsset } from './images'
 import { decodeEntities, extractImageRoot, renderMarkup, restoreInlinedAssets } from './markup'
@@ -37,13 +36,11 @@ const cacheKey = (options: MealPlanImageOptions) =>
 
 const renderPng = async (
   event: H3Event,
-  token: string,
   options: MealPlanImageOptions,
   requestId: string,
   timer: ReturnType<typeof createStepTimer>,
 ) => {
   const headers = {
-    cookie: `${verificationCookieName}=${encodeURIComponent(token)}`,
     [mealPlanImageRenderHeader]: mealPlanImageRenderSecret,
     [mealPlanImageRequestIdHeader]: requestId,
   }
@@ -97,7 +94,6 @@ const renderPng = async (
 /** The image only depends on the options, not on who asked, so equal requests share one render. */
 export const renderMealPlanImage = async (
   event: H3Event,
-  token: string,
   options: MealPlanImageOptions,
   requestId: string,
 ): Promise<RenderResult & { cache: RenderCacheStatus }> => {
@@ -123,7 +119,7 @@ export const renderMealPlanImage = async (
     logMealPlanImage(requestId, `render started for ${key}${coldStart ? ' (first render since server start)' : ''}, ${activeRenders} already running`)
     activeRenders++
     try {
-      const png = await renderPng(event, token, options, requestId, timer)
+      const png = await renderPng(event, options, requestId, timer)
       completedRenders++
       logMealPlanImage(requestId, `render finished in ${timer.totalMs()}ms`)
       return { png, timings: timer.timings }

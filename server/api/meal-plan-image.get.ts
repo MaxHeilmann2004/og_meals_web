@@ -1,13 +1,7 @@
-import { createError, getCookie, getQuery, getRequestHeader, setResponseHeaders } from 'h3'
-import { getBackendVerificationStatus, verificationCookieName } from '../utils/verification'
+import { createError, getQuery, setResponseHeaders } from 'h3'
 import { createStepTimer, formatBytes, logMealPlanImage, newRequestId, toServerTiming, warnMealPlanImage } from '../utils/mealPlanImage/log'
 import { MealPlanImageOptionsError, parseMealPlanImageOptions } from '../utils/mealPlanImage/options'
 import { renderMealPlanImage } from '../utils/mealPlanImage/render'
-
-const unauthorized = () => createError({
-  statusCode: 401,
-  statusMessage: 'Verifizierung erforderlich.',
-})
 
 export default defineEventHandler(async (event) => {
   setResponseHeaders(event, { 'Cache-Control': 'private, no-store' })
@@ -17,24 +11,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const query = getQuery(event)
-    const queryToken = query.verification
-    if (Array.isArray(queryToken)) {
-      throw createError({ statusCode: 400, statusMessage: 'Der Verifizierungscode darf nur einmal angegeben werden.' })
-    }
-
-    // Header and query token take precedence; the browser cookie allows opening the endpoint directly while debugging.
-    const headerToken = getRequestHeader(event, 'x-verification-code')
-    const cookieToken = getCookie(event, verificationCookieName)
-    const tokenSource = headerToken ? 'header' : queryToken ? 'query' : cookieToken ? 'cookie' : 'none'
-    const token = headerToken || (typeof queryToken === 'string' ? queryToken : '') || cookieToken || ''
-    logMealPlanImage(requestId, `request received (token from ${tokenSource})`)
-    if (!token) throw unauthorized()
-
-    const status = await timer.step('verification', () => getBackendVerificationStatus(event, token))
-    if (!status.configured) {
-      throw createError({ statusCode: 503, statusMessage: 'Der Zugriff auf den Speiseplan ist auf diesem Server nicht eingerichtet.' })
-    }
-    if (!status.authenticated) throw unauthorized()
+    logMealPlanImage(requestId, 'request received')
 
     let options: ReturnType<typeof parseMealPlanImageOptions>
     try {
@@ -48,7 +25,7 @@ export default defineEventHandler(async (event) => {
       throw error
     }
 
-    const { png, timings, cache } = await renderMealPlanImage(event, token, options, requestId)
+    const { png, timings, cache } = await renderMealPlanImage(event, options, requestId)
 
     // Steps of the render itself are only measured for the request that actually rendered.
     const serverTiming = toServerTiming({ ...timer.timings, ...(cache === 'miss' ? timings : {}) })

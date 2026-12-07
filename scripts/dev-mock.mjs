@@ -3,7 +3,7 @@
 //
 //   pnpm dev:mock
 //
-// Open http://localhost:3000/?verification=dev-token (or enter `dev-token` manually).
+// Open http://localhost:3000.
 //
 // Environment variables:
 //   MOCK_PORT                  Port of the mock backend (default 4175)
@@ -12,7 +12,6 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 
 const port = Number(process.env.MOCK_PORT ?? 4175)
-const verificationCode = 'dev-token'
 const publishNextWeek = process.env.MOCK_PUBLISH_NEXT_WEEK !== '0'
 
 const canteens = [
@@ -106,11 +105,8 @@ const send = (response, status, body) => {
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
-  const authenticated = request.headers['x-verification-code'] === verificationCode
   const { pathname } = url
 
-  if (pathname === '/verification') return send(response, 200, { configured: true, authenticated })
-  if (!authenticated) return send(response, 401, { success: false, error: { message: 'Unauthorized' } })
 
   if (pathname === '/meals' && request.method === 'GET') {
     const start = url.searchParams.get('start') ?? formatDate(new Date())
@@ -178,8 +174,8 @@ const server = createServer((request, response) => {
 })
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`[mock-backend] listening on http://127.0.0.1:${port} (verification code: ${verificationCode}, next week published: ${publishNextWeek})`)
-  console.log(`[mock-backend] open http://localhost:3000/?verification=${verificationCode}`)
+  console.log(`[mock-backend] listening on http://127.0.0.1:${port} (next week published: ${publishNextWeek})`)
+  console.log('[mock-backend] open http://localhost:3000')
 
   const nuxt = spawn('pnpm', ['exec', 'nuxt', 'dev'], {
     stdio: 'inherit',

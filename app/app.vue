@@ -17,7 +17,9 @@ const bypassCookie = useCookie<string | null>('og-meals-ui-bypass', {
   sameSite: 'lax',
   secure: !import.meta.dev,
 })
-const bypassed = computed(() => config.webUiDisabledBypass === true && bypassCookie.value === '1')
+// Visiting with ?bypass=true skips the notice and remembers it via the cookie for later navigation.
+if (route.query.bypass === 'true') bypassCookie.value = '1'
+const bypassed = computed(() => bypassCookie.value === '1')
 // The meal plan image route stays available so image rendering keeps working.
 const uiDisabled = computed(() => config.webUiDisabled === true && !bypassed.value && !route.path.startsWith('/__image'))
 const message = computed(() => config.webUiDisabledMessage || 'Die Web-Oberfläche ist derzeit deaktiviert.')

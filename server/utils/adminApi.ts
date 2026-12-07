@@ -1,7 +1,6 @@
-import { createError, getCookie, setResponseHeader, setResponseStatus } from 'h3'
+import { createError, setResponseHeader, setResponseStatus } from 'h3'
 import type { H3Event } from 'h3'
 import { assertSameOrigin, getAdminSession, requireAdminAuthConfig } from './adminAuth'
-import { verificationCookieName } from './verification'
 
 export type AdminPermission = 'og-meals:delete-images' | 'og-meals:sync'
 
@@ -23,15 +22,11 @@ export const forwardAdminAction = async (
     throw createError({ statusCode: 403, statusMessage: 'Dafür fehlt die Berechtigung.' })
   }
 
-  const verificationToken = getCookie(event, verificationCookieName)
-  if (!verificationToken) throw createError({ statusCode: 401, statusMessage: 'Verifizierung erforderlich.' })
-
   const config = useRuntimeConfig(event)
   const response = await fetch(new URL(action.path, config.public.apiBaseUrl), {
     method: action.method,
     headers: {
       authorization: `Bearer ${session.accessToken}`,
-      'x-verification-code': verificationToken,
     },
   })
   setResponseStatus(event, response.status)

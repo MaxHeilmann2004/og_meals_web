@@ -25,7 +25,7 @@ pnpm dev
 
 ### Local development with a mock backend
 
-Without a valid verification code for the real backend, run `pnpm dev:mock`. It starts a mock backend with generated meals for the current and next week (plus capacity and reviews) and `nuxt dev` against it. Open `http://localhost:3000`. Set `MOCK_PUBLISH_NEXT_WEEK=0` to simulate an unpublished next week. See `scripts/dev-mock.mjs`.
+Without access to the real backend, run `pnpm dev:mock`. It starts a mock backend with generated meals for the current and next week (plus capacity and reviews) and `nuxt dev` against it. Open `http://localhost:3000`. Set `MOCK_PUBLISH_NEXT_WEEK=0` to simulate an unpublished next week. See `scripts/dev-mock.mjs`.
 
 ## Meal plan weeks
 
@@ -63,7 +63,7 @@ Tokens never reach page scripts: they are kept in an encrypted, HttpOnly cookie,
 
 `GET /api/meal-plan-image` returns a PNG of the reduced meal plan (Elbe and bonprix; Grill, The Original, F&T Vegan, Pasta, Pizza, Heimatküche, Vital, Live-Counter). The selection lives in `app/config/mealPlanImage.ts`.
 
-Authenticate with a valid verification token, either as `x-verification-code` header or as `?verification=` parameter. If neither is given, the `og-meals-verification` cookie of the browser session is used, so the endpoint can be opened directly in a verified browser. Optional query parameters:
+No authentication is required. Optional query parameters:
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Authenticate with a valid verification token, either as `x-verification-code` he
 
 The image is built from the Vue components in `app/components/meal-plan-image/`. The internal page `/__image/meal-plan` is rendered through Nuxt SSR, converted with Satori and rasterized with resvg, so no browser is needed. Satori does not support CSS variables or stylesheets, so these components use inline styles and the colors in `app/config/mealPlanImageTheme.ts`. The bundled font is Outfit (OFL, see `server/assets/fonts`). Results are cached in memory for five minutes.
 
-Every request is logged with a short request ID (`[meal-plan-image] <id> ...`): verification, backend meals request, SSR page, each image download and resize, Satori and resvg, with slow (>= 1 s) and failed images as warnings. The same step durations are returned in the `Server-Timing` response header, which the browser devtools show on the Network tab.
+Every request is logged with a short request ID (`[meal-plan-image] <id> ...`): backend meals request, SSR page, each image download and resize, Satori and resvg, with slow (>= 1 s) and failed images as warnings. The same step durations are returned in the `Server-Timing` response header, which the browser devtools show on the Network tab.
 
 The full configuration reference (German) is in [docs/meal-plan-image.md](docs/meal-plan-image.md).
 
@@ -123,7 +123,7 @@ node .output/server/index.mjs
 
 ## Configuration
 
-The Nuxt API proxy forwards the cookie value to the backend in the `X-Verification-Code` header, where protected API routes must validate it. Set `NUXT_PUBLIC_API_BASE_URL` to override the backend URL (defaults to `https://3b-meals.mh-home.net`).
+The Nuxt API proxy forwards requests to the backend. Set `NUXT_PUBLIC_API_BASE_URL` to override the backend URL (defaults to `https://3b-meals.mh-home.net`).
 
 The following public environment variables are also supported:
 
@@ -136,5 +136,7 @@ NUXT_PUBLIC_WEB_UI_DISABLED_MESSAGE=
 # Set to true to let visitors click a falling emoji on the notice (or type "kochwerk" on it) to open the site anyway.
 NUXT_PUBLIC_WEB_UI_DISABLED_BYPASS=false
 ```
+
+Independent of that flag, visiting any page with `?bypass=true` skips the notice and shows the meal plan directly (remembered via cookie for a year).
 
 Plausible events are sent to the self-hosted instance at `https://insights.matix-media.net`.

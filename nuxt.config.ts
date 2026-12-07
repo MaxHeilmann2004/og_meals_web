@@ -40,7 +40,7 @@ export default defineNuxtConfig({
       headers: {
         'access-control-allow-origin': '*',
         'access-control-allow-methods': 'GET, HEAD, OPTIONS',
-        'access-control-allow-headers': 'x-verification-code, content-type',
+        'access-control-allow-headers': 'content-type',
         'access-control-expose-headers': 'Content-Disposition, Server-Timing, X-Meal-Plan-Image-Request',
         'cross-origin-resource-policy': 'cross-origin',
       },

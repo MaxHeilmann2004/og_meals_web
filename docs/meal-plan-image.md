@@ -1,10 +1,9 @@
 # Speiseplan-Bild: Konfiguration
 
-`GET /api/meal-plan-image` liefert den reduzierten Speiseplan eines Tages als PNG. Dieses Dokument beschreibt alle Konfigurationsmöglichkeiten: Authentifizierung, Query-Parameter, Antwort-Header, Fehlercodes und die Einstellungen im Code.
+`GET /api/meal-plan-image` liefert den reduzierten Speiseplan eines Tages als PNG. Dieses Dokument beschreibt alle Konfigurationsmöglichkeiten: Query-Parameter, Antwort-Header, Fehlercodes und die Einstellungen im Code.
 
 ## Inhalt
 
-- [Authentifizierung](#authentifizierung)
 - [Query-Parameter](#query-parameter)
 - [Antwort](#antwort)
 - [Fehlercodes](#fehlercodes)
@@ -13,20 +12,6 @@
 - [Einstellungen im Code](#einstellungen-im-code)
 - [Umgebungsvariablen](#umgebungsvariablen)
 - [Beispiele](#beispiele)
-
-## Authentifizierung
-
-Der Endpunkt braucht einen gültigen Verifizierungscode. Er wird in dieser Reihenfolge gesucht, die erste Fundstelle gewinnt:
-
-| Priorität | Quelle | Beispiel |
-| --- | --- | --- |
-| 1 | Header `x-verification-code` | `-H "x-verification-code: <code>"` |
-| 2 | Query-Parameter `verification` | `?verification=<code>` |
-| 3 | Cookie `og-meals-verification` | wird vom Browser automatisch mitgesendet |
-
-Der Cookie erlaubt es, die URL direkt in einem bereits verifizierten Browser zu öffnen (praktisch zum Debuggen). Der Code wird beim Backend (`GET /verification`) geprüft. Der Code selbst wird nie geloggt, nur seine Quelle (`header`, `query`, `cookie`).
-
-Der Parameter `verification` darf nur einmal angegeben werden (sonst 400).
 
 ## Query-Parameter
 
@@ -43,7 +28,6 @@ Alle Parameter sind optional.
 | `studentPrices` | aus | `1` = an, alles andere = aus | Zeigt zusätzlich den Studentenpreis (der reguläre Preis wird durchgestrichen). Gerichte ohne Studentenpreis zeigen nur den regulären Preis. |
 | `transparent` | aus | `1` = an, alles andere = aus | Transparenter Hintergrund statt der Hintergrundfarbe des Themes. |
 | `inline` | aus | `1` = an, alles andere = aus | Zeigt das Bild im Browser an (`Content-Disposition: inline`) statt es herunterzuladen (`attachment`). |
-| `verification` | – | Verifizierungscode | Alternative zum Header, siehe [Authentifizierung](#authentifizierung). |
 
 Ungültige Werte (außerhalb des Bereichs, keine Zahl, falsches Datum, unbekanntes Theme, leere Einträge in `canteens`) ergeben `400`. Unbekannte Parameter werden ignoriert. Die Flags `studentPrices`, `transparent` und `inline` werden nur mit genau `1` aktiv. Bei `width` und `scale` werden Dezimalzahlen auf ganze Zahlen gerundet.
 
@@ -75,7 +59,7 @@ Bei Erfolg: `200` mit dem PNG im Body.
 | `Content-Type` | `image/png` |
 | `Content-Disposition` | `attachment; filename="speiseplan-<datum>.png"`, mit `inline=1` `inline; ...` |
 | `Cache-Control` | `private, no-store` (der Browser cacht nicht; der Server cacht intern, siehe [Caching](#caching)) |
-| `Server-Timing` | Dauer der einzelnen Schritte (`verification`, `page`, `images`, `satori`, `resvg`, ...) und `total`; sichtbar im Network-Tab der Browser-DevTools |
+| `Server-Timing` | Dauer der einzelnen Schritte (`page`, `images`, `satori`, `resvg`, ...) und `total`; sichtbar im Network-Tab der Browser-DevTools |
 | `X-Meal-Plan-Image-Request` | Request-ID, passend zu den Log-Zeilen des Servers |
 
 Das Bild enthält pro Kantine einen Abschnitt mit dem Kantinennamen und einer Karte pro Gericht (ein Bild pro Gericht). Kantinen ohne passende Gerichte werden weggelassen. Gibt es für den Tag gar keine Gerichte, zeigt das Bild den Hinweis „Keine Gerichte für diesen Tag verfügbar.“
@@ -84,10 +68,8 @@ Das Bild enthält pro Kantine einen Abschnitt mit dem Kantinennamen und einer Ka
 
 | Code | Ursache |
 | --- | --- |
-| `400` | Ungültiger Parameter, oder `verification` mehrfach angegeben |
-| `401` | Kein Code angegeben oder das Backend lehnt den Code ab |
+| `400` | Ungültiger Parameter |
 | `502` | Die Gerichte konnten nicht vom Backend geladen werden |
-| `503` | Verifizierung ist auf dem Server nicht eingerichtet oder das Backend ist nicht erreichbar |
 | `500` | Unerwarteter Fehler beim Rendern (Details im Server-Log über die Request-ID) |
 
 ## Caching
@@ -100,13 +82,13 @@ Gerenderte Bilder werden im Arbeitsspeicher des Servers gehalten. Parallele Anfr
 | Maximale Einträge | 24 (der älteste wird zuerst verdrängt) | `CACHE_MAX_ENTRIES` in `server/utils/mealPlanImage/render.ts` |
 | Cache-Schlüssel | `date`, `width`, `scale`, `textScale`, `theme`, `canteens` (sortiert, ohne Beachtung der Groß-/Kleinschreibung), `studentPrices`, `transparent` | `cacheKey` in `server/utils/mealPlanImage/render.ts` |
 
-`inline` und der Verifizierungscode gehören nicht zum Schlüssel. Wer ein frisch gerendertes Bild erzwingen will, ändert einen Parameter des Schlüssels geringfügig (z. B. `textScale=1.01`) oder wartet fünf Minuten. Der Cache geht beim Neustart des Servers verloren; der erste Render danach dauert länger, weil Module und Schriften geladen werden.
+`inline` gehört nicht zum Schlüssel. Wer ein frisch gerendertes Bild erzwingen will, ändert einen Parameter des Schlüssels geringfügig (z. B. `textScale=1.01`) oder wartet fünf Minuten. Der Cache geht beim Neustart des Servers verloren; der erste Render danach dauert länger, weil Module und Schriften geladen werden.
 
 ## Logging und Diagnose
 
 Jede Anfrage bekommt eine kurze Request-ID. Der Server loggt mit dem Präfix `[meal-plan-image] <id>` unter anderem:
 
-- Eingang der Anfrage und Quelle des Codes, Dauer der Verifizierung
+- Eingang der Anfrage
 - Start des Renders mit Parametern, Hinweis auf den ersten Render seit Serverstart und Cache-Status der Antwort (`hit`, `joined`, `miss`)
 - Dauer der Backend-Anfrage und der SSR-Seite, Parsen, Schriften
 - jedes Bild einzeln (Header, Download, Größenänderung, Größe) und eine Zusammenfassung
@@ -168,27 +150,27 @@ Der Endpunkt hat keine eigenen Umgebungsvariablen. Er verwendet die allgemeinen 
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
-| `NUXT_PUBLIC_API_BASE_URL` | `https://3b-meals.mh-home.net` | Backend, bei dem der Code geprüft wird und von dem Gerichte und Bilder kommen |
+| `NUXT_PUBLIC_API_BASE_URL` | `https://3b-meals.mh-home.net` | Backend, von dem Gerichte und Bilder kommen |
 
 ## Beispiele
 
 ```bash
 # Standard (heute, hell, 1300 px) als Download
-curl -H "x-verification-code: <code>" -o speiseplan.png \
+curl -o speiseplan.png \
   "https://<host>/api/meal-plan-image"
 
 # Bestimmter Tag, dunkel, doppelte Pixeldichte
-curl -H "x-verification-code: <code>" -o speiseplan.png \
+curl -o speiseplan.png \
   "https://<host>/api/meal-plan-image?date=2026-10-19&theme=dark&scale=2"
 
 # Nur Elbe
-curl -H "x-verification-code: <code>" -o speiseplan.png \
+curl -o speiseplan.png \
   "https://<host>/api/meal-plan-image?canteens=elbe"
 
 # Breit mit 5 Spalten, größere Schrift, transparenter Hintergrund, Studentenpreise
-curl -H "x-verification-code: <code>" -o speiseplan.png \
+curl -o speiseplan.png \
   "https://<host>/api/meal-plan-image?width=2400&textScale=1.4&transparent=1&studentPrices=1"
 
-# Im Browser anzeigen (Cookie reicht, wenn man bereits verifiziert ist)
+# Im Browser anzeigen
 https://<host>/api/meal-plan-image?inline=1&textScale=1.25
 ```
